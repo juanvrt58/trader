@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QuantSignal — Señales en vivo XAU · US100 · US500</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0a0c0f;
+  --bg2: #111418;
+  --bg3: #181d24;
+  --border: rgba(255,255,255,0.07);
+  --border2: rgba(255,255,255,0.12);
+  --gold: #c9a84c;
+  --gold2: #f0d080;
+  --green: #22c55e;
+  --red: #ef4444;
+  --amber: #f59e0b;
+  --text: #e8e6e0;
+  --muted: #6b7280;
+  --muted2: #9ca3af;
+  --mono: 'IBM Plex Mono', monospace;
+  --sans: 'Syne', sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.6;
+  min-height: 100vh;
+}
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: #2a2e36; border-radius: 2px; }
+
+/* ── TOP NAV ── */
+.nav {
+  position: sticky; top: 0; z-index: 100;
+  background: rgba(10,12,15,0.92);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 24px;
+  height: 52px;
+}
+.nav-logo {
+  font-family: var(--sans);
+  font-size: 17px; font-weight: 800;
+  color: #fff;
+  letter-spacing: -0.02em;
+  display: flex; align-items: center; gap: 8px;
+}
+.nav-logo .dot { color: var(--gold); }
+.nav-right { display: flex; align-items: center; gap: 16px; }
+.live-dot {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 11px; color: var(--green); letter-spacing: 0.06em;
+}
+.live-dot::before {
+  content: '';
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--green);
+  animation: pulse 1.5s infinite;
+}
+@keyframes pulse {
+  0%,100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.5; transform: scale(0.8); }
+}
+.nav-time { font-size: 11px; color: var(--muted2); }
+
+/* ── TICKER BAR ── */
+.ticker-wrap {
+  background: var(--bg2);
+  border-bottom: 1px solid var(--border);
+  overflow: hidden;
+  height: 32px;
+  display: flex; align-items: center;
+}
+.ticker-track {
+  display: flex; gap: 0;
+  animation: ticker 28s linear infinite;
+  white-space: nowrap;
+}
+@keyframes ticker {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+.tick-item {
+  padding: 0 24px; font-size: 11px; color: var(--muted2);
+  border-right: 1px solid var(--border);
+  display: flex; align-items: center; gap: 8px;
+  height: 32px;
+}
+.tick-item .sym { color: var(--text); font-weight: 500; }
+.tick-up { color: var(--green); }
+.tick-dn { color: var(--red); }
+
+/* ── AD BANNER TOP ── */
+.ad-banner-top {
+  background: linear-gradient(135deg, #1a1200 0%, #231a00 50%, #1a1200 100%);
+  border-bottom: 1px solid rgba(201,168,76,0.2);
+  display: flex; align-items: center; justify-content: center;
+  padding: 10px 24px;
+  gap: 16px;
+  position: relative;
+  overflow: hidden;
+}
+.ad-banner-top::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0, transparent 60px,
+    rgba(201,168,76,0.015) 60px, rgba(201,168,76,0.015) 61px
+  );
+}
+.ad-label {
+  font-size: 9px; color: var(--muted);
+  border: 1px solid var(--border2);
+  padding: 2px 6px; border-radius: 2px;
+  letter-spacing: 0.1em;
+  position: absolute; top: 6px; right: 8px;
+}
+.ad-banner-top .ad-content {
+  text-align: center; z-index: 1;
+}
+.ad-banner-top .ad-title {
+  font-family: var(--sans); font-size: 15px; font-weight: 700;
+  color: var(--gold2); margin-bottom: 2px;
+}
+.ad-banner-top .ad-sub { font-size: 11px; color: #a89060; }
+.ad-cta {
+  background: var(--gold);
+  color: #0a0800;
+  font-family: var(--sans); font-size: 12px; font-weight: 700;
+  padding: 8px 20px; border-radius: 4px;
+  text-decoration: none; letter-spacing: 0.04em;
+  transition: background 0.2s;
+  z-index: 1;
+}
+.ad-cta:hover { background: var(--gold2); }
+
+/* ── LAYOUT ── */
+.layout {
+  display: grid;
+  grid-template-columns: 1fr 300px;
+  gap: 0;
+  max-width: 1280px;
+  margin: 0 auto;
+}
+.main-col { padding: 24px 24px 40px; border-right: 1px solid var(--border); }
+.side-col { padding: 20px 16px 40px; }
+
+/* ── SECTION HEADER ── */
+.section-hdr {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 16px;
+}
+.section-title {
+  font-family: var(--sans); font-size: 11px; font-weight: 600;
+  color: var(--muted2); letter-spacing: 0.12em; text-transform: uppercase;
+  display: flex; align-items: center; gap: 8px;
+}
+.section-title::before {
+  content: ''; width: 3px; height: 12px;
+  background: var(--gold); border-radius: 2px;
+}
+.refresh-btn {
+  font-size: 10px; color: var(--muted); cursor: pointer;
+  background: none; border: 1px solid var(--border2);
+  padding: 3px 10px; border-radius: 3px; letter-spacing: 0.06em;
+  transition: color 0.2s;
+}
+.refresh-btn:hover { color: var(--gold); border-color: rgba(201,168,76,0.4); }
+
+/* ── ASSET FILTER ── */
+.asset-filter {
+  display: flex; gap: 6px; margin-bottom: 20px; flex-wrap: wrap;
+}
+.af-btn {
+  font-size: 11px; padding: 5px 14px;
+  border: 1px solid var(--border2);
+  border-radius: 3px; cursor: pointer;
+  color: var(--muted2); background: transparent;
+  font-family: var(--mono);
+  transition: all 0.15s;
+}
+.af-btn:hover { color: var(--text); border-color: rgba(255,255,255,0.2); }
+.af-btn.active {
+  color: var(--gold); border-color: rgba(201,168,76,0.5);
+  background: rgba(201,168,76,0.06);
+}
+
+/* ── SIGNAL CARD ── */
+.signal-card {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-bottom: 12px;
+  overflow: hidden;
+  transition: border-color 0.2s;
+  animation: fadeSlide 0.4s ease both;
+}
+@keyframes fadeSlide {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.signal-card:hover { border-color: var(--border2); }
+.signal-card.buy { border-left: 3px solid var(--green); }
+.signal-card.sell { border-left: 3px solid var(--red); }
+
+.sc-header {
+  display: flex; align-items: center; gap: 12px;
+  padding: 14px 16px 10px;
+  border-bottom: 1px solid var(--border);
+}
+.sc-dir {
+  font-family: var(--sans); font-size: 12px; font-weight: 700;
+  padding: 4px 12px; border-radius: 3px;
+  letter-spacing: 0.08em;
+}
+.sc-dir.buy { background: rgba(34,197,94,0.12); color: var(--green); }
+.sc-dir.sell { background: rgba(239,68,68,0.1); color: var(--red); }
+.sc-asset {
+  font-family: var(--sans); font-size: 16px; font-weight: 700;
+  color: #fff;
+}
+.sc-price {
+  font-size: 13px; color: var(--muted2); margin-left: auto;
+}
+.sc-time {
+  font-size: 10px; color: var(--muted);
+  padding: 2px 8px; border: 1px solid var(--border);
+  border-radius: 2px;
+}
+
+.sc-body { padding: 14px 16px; }
+
+.sc-levels {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.sc-level { text-align: center; }
+.sc-lev-label {
+  font-size: 9px; color: var(--muted); letter-spacing: 0.1em;
+  text-transform: uppercase; margin-bottom: 3px;
+}
+.sc-lev-val {
+  font-size: 15px; font-weight: 600; color: var(--text);
+}
+.sc-lev-val.entry { color: var(--gold); }
+.sc-lev-val.sl { color: var(--red); }
+.sc-lev-val.tp { color: var(--green); }
+
+.sc-stats {
+  display: flex; gap: 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 14px;
+}
+.sc-stat {
+  flex: 1; padding: 8px 10px; text-align: center;
+  border-right: 1px solid var(--border);
+}
+.sc-stat:last-child { border-right: none; }
+.sc-stat-label {
+  font-size: 9px; color: var(--muted); text-transform: uppercase;
+  letter-spacing: 0.08em; margin-bottom: 2px;
+}
+.sc-stat-val { font-size: 13px; font-weight: 500; color: var(--text); }
+.rr-val { color: var(--gold); }
+
+/* ── CONFIDENCE BAR ── */
+.conf-section { }
+.conf-header {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 6px;
+}
+.conf-title { font-size: 10px; color: var(--muted2); letter-spacing: 0.06em; text-transform: uppercase; }
+.conf-pct {
+  font-family: var(--sans); font-size: 20px; font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.conf-pct.high { color: var(--green); }
+.conf-pct.mid { color: var(--amber); }
+.conf-pct.low { color: var(--red); }
+.conf-bar-bg {
+  height: 8px;
+  background: rgba(255,255,255,0.05);
+  border-radius: 4px; overflow: hidden;
+  margin-bottom: 6px;
+}
+.conf-bar {
+  height: 100%; border-radius: 4px;
+  transition: width 0.6s cubic-bezier(0.4,0,0.2,1);
+}
+.conf-bar.high { background: linear-gradient(90deg, #16a34a, #22c55e); }
+.conf-bar.mid { background: linear-gradient(90deg, #d97706, #f59e0b); }
+.conf-bar.low { background: linear-gradient(90deg, #dc2626, #ef4444); }
+.conf-formula {
+  font-size: 9px; color: var(--muted);
+  line-height: 1.5;
+}
+
+/* ── AD INLINE ── */
+.ad-inline {
+  background: #0e1117;
+  border: 1px solid rgba(99,102,241,0.25);
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 12px;
+  display: flex; align-items: center; gap: 16px;
+  position: relative;
+  overflow: hidden;
+}
+.ad-inline::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(99,102,241,0.6), transparent);
+}
+.ad-inline .ad-icon {
+  width: 44px; height: 44px; border-radius: 8px;
+  background: linear-gradient(135deg, #4f46e5, #7c3aed);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px; flex-shrink: 0;
+}
+.ad-inline .ad-body { flex: 1; }
+.ad-inline .ad-h {
+  font-family: var(--sans); font-size: 13px; font-weight: 700;
+  color: #fff; margin-bottom: 2px;
+}
+.ad-inline .ad-p { font-size: 11px; color: #8b8fa8; }
+.ad-inline .ad-btn {
+  font-size: 11px; padding: 7px 14px;
+  background: rgba(99,102,241,0.2);
+  border: 1px solid rgba(99,102,241,0.4);
+  color: #a5b4fc; border-radius: 4px;
+  cursor: pointer; white-space: nowrap; flex-shrink: 0;
+  font-family: var(--mono);
+  text-decoration: none;
+}
+.ad-inline .ad-label {
+  position: absolute; top: 5px; right: 8px;
+  font-size: 9px; color: var(--muted); letter-spacing: 0.08em;
+}
+
+.ad-inline2 {
+  background: #0d1208;
+  border: 1px solid rgba(34,197,94,0.2);
+  border-radius: 8px;
+  padding: 14px 16px;
+  margin-bottom: 12px;
+  display: flex; align-items: center; gap: 14px;
+  position: relative;
+}
+.ad-inline2 .ad-icon2 {
+  width: 40px; height: 40px; border-radius: 6px;
+  background: linear-gradient(135deg, #15803d, #16a34a);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px; flex-shrink: 0;
+}
+.ad-inline2 .ad-h { font-family: var(--sans); font-size: 13px; font-weight: 700; color: #fff; margin-bottom: 2px; }
+.ad-inline2 .ad-p { font-size: 11px; color: #4ade80; opacity: 0.7; }
+.ad-inline2 .ad-btn2 {
+  margin-left: auto;
+  font-size: 11px; padding: 7px 14px;
+  background: rgba(34,197,94,0.15);
+  border: 1px solid rgba(34,197,94,0.35);
+  color: #4ade80; border-radius: 4px; cursor: pointer;
+  font-family: var(--mono); white-space: nowrap; text-decoration: none;
+}
+.ad-inline2 .ad-label { position: absolute; top: 5px; right: 8px; font-size: 9px; color: var(--muted); }
+
+/* ── MARKET OVERVIEW ── */
+.market-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+  margin-bottom: 24px;
+}
+.mkt-card {
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: 8px; padding: 12px 14px;
+}
+.mkt-sym { font-family: var(--sans); font-size: 13px; font-weight: 700; color: #fff; margin-bottom: 4px; }
+.mkt-price { font-size: 16px; font-weight: 600; color: var(--text); margin-bottom: 2px; }
+.mkt-chg { font-size: 11px; padding: 2px 6px; border-radius: 3px; display: inline-block; }
+.mkt-chg.up { color: var(--green); background: rgba(34,197,94,0.1); }
+.mkt-chg.dn { color: var(--red); background: rgba(239,68,68,0.08); }
+.mkt-atr { font-size: 10px; color: var(--muted); margin-top: 4px; }
+
+/* ── SIDEBAR ── */
+.side-ad-v {
+  background: #0d0f14;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 16px;
+  position: relative;
+  text-align: center;
+}
+.side-ad-v .ad-label { position: absolute; top: 6px; right: 8px; }
+.side-ad-v .sad-icon { font-size: 32px; margin-bottom: 8px; }
+.side-ad-v .sad-h {
+  font-family: var(--sans); font-size: 14px; font-weight: 700;
+  color: #fff; margin-bottom: 6px;
+}
+.side-ad-v .sad-p { font-size: 11px; color: var(--muted2); margin-bottom: 12px; line-height: 1.5; }
+.side-ad-v .sad-btn {
+  display: block; width: 100%;
+  padding: 9px; border-radius: 5px;
+  font-family: var(--sans); font-size: 12px; font-weight: 700;
+  text-decoration: none; cursor: pointer; border: none;
+  letter-spacing: 0.04em;
+}
+.sad-btn.orange { background: #ea580c; color: #fff; }
+.sad-btn.blue { background: #1d4ed8; color: #fff; }
+.sad-btn.teal { background: #0d9488; color: #fff; }
+
+.side-stats {
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: 8px; padding: 14px 16px; margin-bottom: 16px;
+}
+.side-stats-title {
+  font-size: 10px; color: var(--muted2); letter-spacing: 0.1em;
+  text-transform: uppercase; margin-bottom: 12px;
+  display: flex; align-items: center; gap: 6px;
+}
+.side-stats-title::before { content: ''; width: 3px; height: 10px; background: var(--gold); border-radius: 2px; }
+.ss-row {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 6px 0; border-bottom: 1px solid var(--border);
+}
+.ss-row:last-child { border-bottom: none; }
+.ss-label { font-size: 11px; color: var(--muted2); }
+.ss-val { font-size: 12px; font-weight: 500; color: var(--text); }
+.ss-val.g { color: var(--green); }
+.ss-val.r { color: var(--red); }
+.ss-val.a { color: var(--gold); }
+
+.side-leaderboard {
+  background: #0d0e11;
+  border: 1px solid rgba(255,170,0,0.2);
+  border-radius: 8px; padding: 14px; margin-bottom: 16px;
+  position: relative;
+}
+.side-leaderboard .ad-label { position: absolute; top: 6px; right: 8px; }
+.slb-h { font-family: var(--sans); font-size: 13px; font-weight: 700; color: var(--gold2); margin-bottom: 2px; }
+.slb-sub { font-size: 10px; color: #a89060; margin-bottom: 10px; }
+.slb-img {
+  width: 100%; height: 120px; background: linear-gradient(135deg, #1a1000, #2a1e00);
+  border-radius: 6px; display: flex; align-items: center; justify-content: center;
+  font-size: 11px; color: #8a7040; border: 1px dashed rgba(201,168,76,0.2);
+  margin-bottom: 10px;
+}
+.slb-btn { display: block; width: 100%; padding: 8px; background: rgba(201,168,76,0.12); border: 1px solid rgba(201,168,76,0.3); border-radius: 5px; color: var(--gold); font-size: 11px; font-family: var(--mono); cursor: pointer; text-align: center; text-decoration: none; }
+
+/* ── DISCLAIMER ── */
+.disclaimer {
+  background: rgba(239,68,68,0.05);
+  border: 1px solid rgba(239,68,68,0.15);
+  border-radius: 6px; padding: 12px 16px;
+  margin-bottom: 20px;
+  font-size: 10px; color: #f87171; line-height: 1.7;
+}
+.disclaimer strong { font-weight: 600; color: var(--red); }
+
+/* ── FOOTER ── */
+.footer {
+  border-top: 1px solid var(--border);
+  padding: 24px;
+  text-align: center;
+  font-size: 10px; color: var(--muted);
+}
+
+/* ── MINI CHART SVG ── */
+.sparkline { display: block; overflow: visible; }
+
+/* ── UPDATE BLINK ── */
+@keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0; } }
+.updating { animation: blink 0.5s 3; }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav class="nav">
+  <div class="nav-logo"><span class="dot">◆</span> QuantSignal</div>
+  <div class="nav-right">
+    <span class="live-dot">EN VIVO</span>
+    <span class="nav-time" id="clock">--:--:-- UTC</span>
+  </div>
+</nav>
+
+<!-- TICKER -->
+<div class="ticker-wrap">
+  <div class="ticker-track" id="ticker"></div>
+</div>
+
+<!-- AD BANNER TOP -->
+<div class="ad-banner-top">
+  <span class="ad-label">PUBLICIDAD</span>
+  <div class="ad-content">
+    <div class="ad-title">FXPrime Broker — Spread desde 0.1 pips en XAU/USD</div>
+    <div class="ad-sub">Apalancamiento 1:500 · Regulado FCA · Depósito mínimo $50</div>
+  </div>
+  <a href="#" class="ad-cta">Abrir cuenta →</a>
+</div>
+
+<!-- MAIN LAYOUT -->
+<div class="layout">
+
+  <!-- MAIN COLUMN -->
+  <div class="main-col">
+
+    <!-- MARKET OVERVIEW -->
+    <div class="section-hdr">
+      <span class="section-title">Mercado ahora</span>
+      <span class="nav-time" id="last-update">Actualizado: --</span>
+    </div>
+    <div class="market-grid" id="market-grid"></div>
+
+    <!-- DISCLAIMER -->
+    <div class="disclaimer">
+      <strong>⚠ Aviso de riesgo:</strong> Las señales son generadas por un modelo econométrico OLS y no constituyen asesoramiento financiero. El trading de instrumentos derivados implica riesgo elevado de pérdida de capital. Opere solo con fondos que pueda permitirse perder. Rentabilidad pasada no garantiza resultados futuros.
+    </div>
+
+    <!-- SIGNALS -->
+    <div class="section-hdr">
+      <span class="section-title">Señales activas</span>
+      <button class="refresh-btn" onclick="refreshSignals()">⟳ Refrescar</button>
+    </div>
+
+    <div class="asset-filter">
+      <button class="af-btn active" onclick="filterAsset('ALL',this)">Todos</button>
+      <button class="af-btn" onclick="filterAsset('XAU',this)">XAU/USD · Oro</button>
+      <button class="af-btn" onclick="filterAsset('US100',this)">US100 · Nasdaq</button>
+      <button class="af-btn" onclick="filterAsset('US500',this)">US500 · S&P 500</button>
+    </div>
+
+    <div id="signals-container"></div>
+
+    <!-- AD INLINE 1 -->
+    <div class="ad-inline">
+      <span class="ad-label">PUBLICIDAD</span>
+      <div class="ad-icon">📊</div>
+      <div class="ad-body">
+        <div class="ad-h">TradingView Premium — Gráficos profesionales</div>
+        <div class="ad-p">Accede a indicadores avanzados, alertas en tiempo real y análisis técnico. Prueba 30 días gratis.</div>
+      </div>
+      <a href="#" class="ad-btn">Ver oferta</a>
+    </div>
+
+    <!-- MORE SIGNALS (after ad) -->
+    <div id="signals-container-2"></div>
+
+    <!-- AD INLINE 2 -->
+    <div class="ad-inline2">
+      <span class="ad-label">PUBLICIDAD</span>
+      <div class="ad-icon2">💹</div>
+      <div class="ad-body">
+        <div class="ad-h">MetaTrader 5 EA Store</div>
+        <div class="ad-p">+800 Expert Advisors verificados · Backtest garantizado · Desde $29</div>
+      </div>
+      <a href="#" class="ad-btn2">Explorar →</a>
+    </div>
+
+    <div id="signals-container-3"></div>
+
+  </div>
+
+  <!-- SIDEBAR -->
+  <div class="side-col">
+
+    <!-- SIDEBAR AD 1 -->
+    <div class="side-ad-v">
+      <span class="ad-label">PUBLICIDAD</span>
+      <div class="sad-icon">🏆</div>
+      <div class="sad-h">IC Markets — #1 en volumen</div>
+      <div class="sad-p">Spreads raw desde 0.0 pips. Ejecución en &lt;40ms. Regulado ASIC y CySEC.</div>
+      <a href="#" class="sad-btn orange">Abrir cuenta gratis</a>
+    </div>
+
+    <!-- STATS WIDGET -->
+    <div class="side-stats">
+      <div class="side-stats-title">Estadísticas del modelo</div>
+      <div class="ss-row"><span class="ss-label">Señales hoy</span><span class="ss-val" id="s-count">—</span></div>
+      <div class="ss-row"><span class="ss-label">Confianza media</span><span class="ss-val a" id="s-avgconf">—</span></div>
+      <div class="ss-row"><span class="ss-label">R² promedio</span><span class="ss-val" id="s-r2">—</span></div>
+      <div class="ss-row"><span class="ss-label">RR promedio</span><span class="ss-val a" id="s-rr">—</span></div>
+      <div class="ss-row"><span class="ss-label">σ/ATR XAU</span><span class="ss-val" id="s-sigma">0.34×</span></div>
+    </div>
+
+    <!-- LEADERBOARD AD -->
+    <div class="side-leaderboard">
+      <span class="ad-label">PUBLICIDAD</span>
+      <div class="slb-h">eToro Social Trading</div>
+      <div class="slb-sub">Copia a los mejores traders automáticamente</div>
+      <div class="slb-img">[ 300 × 120 imagen del broker ]</div>
+      <a href="#" class="slb-btn">Ver estrategias →</a>
+    </div>
+
+    <!-- SIDEBAR AD 2 -->
+    <div class="side-ad-v">
+      <span class="ad-label">PUBLICIDAD</span>
+      <div class="sad-icon">📱</div>
+      <div class="sad-h">TradeAlert App</div>
+      <div class="sad-p">Notificaciones push de señales XAU, US100 y US500 directamente en tu móvil. Gratis.</div>
+      <a href="#" class="sad-btn blue">Descargar gratis</a>
+    </div>
+
+    <!-- SIDEBAR AD 3 -->
+    <div class="side-ad-v">
+      <span class="ad-label">PUBLICIDAD</span>
+      <div class="sad-icon">🎓</div>
+      <div class="sad-h">Curso de Trading — 89% dto.</div>
+      <div class="sad-p">Aprende análisis técnico, gestión de riesgo y psicología del trading. Acceso de por vida.</div>
+      <a href="#" class="sad-btn teal">Ver curso $19</a>
+    </div>
+
+  </div>
+</div>
+
+<!-- FOOTER -->
+<div class="footer">
+  <div style="margin-bottom:8px; color: var(--muted2);">QuantSignal · Señales algorítmicas en tiempo real · Modelo OLS Adaptativo v5.0</div>
+  <div>Las señales son generadas automáticamente. No somos asesores de inversión registrados. © 2026 QuantSignal</div>
+</div>
+
+<script>
+// ── DATA ──────────────────────────────────────────────────────────────
+const ASSETS = {
+  XAU:   { name:'XAU/USD', label:'Oro', price:3241.80, change:+18.40, pct:+0.57, atr:24.30 },
+  US100: { name:'US100',   label:'Nasdaq', price:19842.50, change:-82.30, pct:-0.41, atr:180.40 },
+  US500: { name:'US500',   label:'S&P 500', price:5618.20, change:+12.90, pct:+0.23, atr:48.60 },
+};
+
+const SIGNALS_DATA = [
+  {
+    asset:'XAU', dir:'BUY', tf:'M5',
+    entry:3241.80, sl:3229.50, tp:3266.30,
+    beta:+0.0184, r2:0.812, sigma:8.42,
+    sigmaATR:0.347,
+    microTrend:true,
+    time:'hace 3 min',
+  },
+  {
+    asset:'US100', dir:'SELL', tf:'M5',
+    entry:19842.50, sl:19904.80, tp:19718.20,
+    beta:-0.0421, r2:0.693, sigma:62.10,
+    sigmaATR:0.344,
+    microTrend:false,
+    time:'hace 11 min',
+  },
+  {
+    asset:'US500', dir:'BUY', tf:'M15',
+    entry:5618.20, sl:5605.30, tp:5644.00,
+    beta:+0.0092, r2:0.551, sigma:18.40,
+    sigmaATR:0.378,
+    microTrend:true,
+    time:'hace 18 min',
+  },
+  {
+    asset:'XAU', dir:'BUY', tf:'H1',
+    entry:3238.60, sl:3220.10, tp:3274.20,
+    beta:+0.0610, r2:0.741, sigma:11.20,
+    sigmaATR:0.461,
+    microTrend:true,
+    time:'hace 42 min',
+  },
+  {
+    asset:'US100', dir:'BUY', tf:'M15',
+    entry:19798.00, sl:19741.20, tp:19912.40,
+    beta:+0.0312, r2:0.624, sigma:44.80,
+    sigmaATR:0.248,
+    microTrend:false,
+    time:'hace 1h 5min',
+  },
+  {
+    asset:'US500', dir:'SELL', tf:'M5',
+    entry:5621.40, sl:5635.80, tp:5593.00,
+    beta:-0.0071, r2:0.501, sigma:21.30,
+    sigmaATR:0.438,
+    microTrend:true,
+    time:'hace 1h 22min',
+  },
+];
+
+const SIGMA_MAX_MULT = 2.5;
+
+// ── CONFIANZA ─────────────────────────────────────────────────────────
+function calcConfianza(sig) {
+  const sigmaRatio = sig.sigmaATR / SIGMA_MAX_MULT; // 0→1
+  const microBonus = sig.microTrend ? 1.15 : 1.0;
+  const raw = sig.r2 * (1 - sigmaRatio) * microBonus;
+  return Math.min(Math.round(raw * 100), 99);
+}
+
+function confClass(c) {
+  if (c >= 75) return 'high';
+  if (c >= 55) return 'mid';
+  return 'low';
+}
+
+function rr(sig) {
+  const risk = Math.abs(sig.entry - sig.sl);
+  const rew  = Math.abs(sig.tp   - sig.entry);
+  return (rew / risk).toFixed(2);
+}
+
+function fmt(n) {
+  return n.toFixed(2);
+}
+
+// ── RENDER SIGNAL CARD ────────────────────────────────────────────────
+function signalCard(sig) {
+  const conf = calcConfianza(sig);
+  const cls  = confClass(conf);
+  const rrVal = rr(sig);
+  const isXAU = sig.asset === 'XAU';
+  const prefix = isXAU ? '$' : '';
+  const betaHora = (sig.beta * (3600 / (sig.tf === 'M5' ? 300 : sig.tf === 'M15' ? 900 : 3600))).toFixed(4);
+
+  return `
+<div class="signal-card ${sig.dir.toLowerCase()}" data-asset="${sig.asset}">
+  <div class="sc-header">
+    <span class="sc-dir ${sig.dir.toLowerCase()}">${sig.dir}</span>
+    <span class="sc-asset">${ASSETS[sig.asset].name}</span>
+    <span class="sc-price">${prefix}${fmt(sig.entry)}</span>
+    <span class="sc-time">${sig.tf} · ${sig.time}</span>
+  </div>
+  <div class="sc-body">
+    <div class="sc-levels">
+      <div class="sc-level">
+        <div class="sc-lev-label">Entrada</div>
+        <div class="sc-lev-val entry">${prefix}${fmt(sig.entry)}</div>
+      </div>
+      <div class="sc-level">
+        <div class="sc-lev-label">Stop Loss</div>
+        <div class="sc-lev-val sl">${prefix}${fmt(sig.sl)}</div>
+      </div>
+      <div class="sc-level">
+        <div class="sc-lev-label">Take Profit</div>
+        <div class="sc-lev-val tp">${prefix}${fmt(sig.tp)}</div>
+      </div>
+    </div>
+
+    <div class="sc-stats">
+      <div class="sc-stat">
+        <div class="sc-stat-label">Riesgo/Reward</div>
+        <div class="sc-stat-val rr-val">1 : ${rrVal}</div>
+      </div>
+      <div class="sc-stat">
+        <div class="sc-stat-label">R² modelo</div>
+        <div class="sc-stat-val">${sig.r2.toFixed(3)}</div>
+      </div>
+      <div class="sc-stat">
+        <div class="sc-stat-label">β / hora</div>
+        <div class="sc-stat-val">${sig.beta > 0 ? '+' : ''}${betaHora}</div>
+      </div>
+      <div class="sc-stat">
+        <div class="sc-stat-label">σ residual</div>
+        <div class="sc-stat-val">${prefix}${fmt(sig.sigma)}</div>
+      </div>
+    </div>
+
+    <div class="conf-section">
+      <div class="conf-header">
+        <span class="conf-title">Confianza en el trade</span>
+        <span class="conf-pct ${cls}">${conf}%</span>
+      </div>
+      <div class="conf-bar-bg">
+        <div class="conf-bar ${cls}" style="width:${conf}%"></div>
+      </div>
+      <div class="conf-formula">
+        Fórmula: Confianza = R²(${sig.r2.toFixed(3)}) × (1 − σ/σ_max)(${(1 - sig.sigmaATR/SIGMA_MAX_MULT).toFixed(2)}) × micro${sig.microTrend ? '(×1.15 ✓)' : '(×1.0 —)'} = ${conf}%
+      </div>
+    </div>
+  </div>
+</div>`;
+}
+
+// ── RENDER ALL ────────────────────────────────────────────────────────
+let currentFilter = 'ALL';
+
+function renderSignals() {
+  const filtered = currentFilter === 'ALL'
+    ? SIGNALS_DATA
+    : SIGNALS_DATA.filter(s => s.asset === currentFilter);
+
+  document.getElementById('signals-container').innerHTML  = filtered.slice(0,2).map(signalCard).join('');
+  document.getElementById('signals-container-2').innerHTML = filtered.slice(2,4).map(signalCard).join('');
+  document.getElementById('signals-container-3').innerHTML = filtered.slice(4).map(signalCard).join('');
+
+  // stats
+  const confs = filtered.map(calcConfianza);
+  const r2s   = filtered.map(s => s.r2);
+  const rrs   = filtered.map(rr).map(Number);
+  const avg   = arr => arr.reduce((a,b)=>a+b,0)/arr.length;
+
+  document.getElementById('s-count').textContent   = filtered.length;
+  document.getElementById('s-avgconf').textContent = filtered.length ? Math.round(avg(confs))+'%' : '—';
+  document.getElementById('s-r2').textContent      = filtered.length ? avg(r2s).toFixed(3) : '—';
+  document.getElementById('s-rr').textContent      = filtered.length ? '1 : '+avg(rrs).toFixed(2) : '—';
+}
+
+function filterAsset(asset, btn) {
+  currentFilter = asset;
+  document.querySelectorAll('.af-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderSignals();
+}
+
+function refreshSignals() {
+  // Simulate small price drift
+  SIGNALS_DATA.forEach(s => {
+    const drift = (Math.random() - 0.5) * 0.4;
+    s.entry += drift;
+    s.sl += drift * 0.8;
+    s.tp += drift * 0.8;
+  });
+  renderSignals();
+  const btn = document.querySelector('.refresh-btn');
+  btn.classList.add('updating');
+  setTimeout(() => btn.classList.remove('updating'), 1500);
+}
+
+// ── MARKET GRID ───────────────────────────────────────────────────────
+function renderMarket() {
+  const el = document.getElementById('market-grid');
+  el.innerHTML = Object.entries(ASSETS).map(([k,d]) => {
+    const up = d.change >= 0;
+    return `
+<div class="mkt-card">
+  <div class="mkt-sym">${d.name}</div>
+  <div class="mkt-price">${k==='XAU'?'$':''}${d.price.toFixed(2)}</div>
+  <span class="mkt-chg ${up?'up':'dn'}">${up?'+':''}${k==='XAU'?'$':''}${d.change.toFixed(2)} (${up?'+':''}${d.pct.toFixed(2)}%)</span>
+  <div class="mkt-atr">ATR(14): ${k==='XAU'?'$':''}${d.atr.toFixed(2)}</div>
+</div>`;
+  }).join('');
+}
+
+// ── TICKER ────────────────────────────────────────────────────────────
+function renderTicker() {
+  const items = [
+    ['XAU/USD','$3,241.80','+$18.40','up'],
+    ['US100','19,842.50','-82.30','dn'],
+    ['US500','5,618.20','+12.90','up'],
+    ['DXY','104.32','-0.18','dn'],
+    ['EUR/USD','1.0842','+0.0012','up'],
+    ['BTC/USD','$67,420','+$1,240','up'],
+    ['VIX','16.42','-0.88','dn'],
+    ['BRENT','$82.14','-0.31','dn'],
+  ];
+  const html = [...items,...items].map(([s,p,c,dir]) =>
+    `<div class="tick-item"><span class="sym">${s}</span><span>${p}</span><span class="${dir === 'up' ? 'tick-up':'tick-dn'}">${c}</span></div>`
+  ).join('');
+  document.getElementById('ticker').innerHTML = html;
+}
+
+// ── CLOCK ─────────────────────────────────────────────────────────────
+function updateClock() {
+  const now = new Date();
+  const hh  = String(now.getUTCHours()).padStart(2,'0');
+  const mm  = String(now.getUTCMinutes()).padStart(2,'0');
+  const ss  = String(now.getUTCSeconds()).padStart(2,'0');
+  document.getElementById('clock').textContent = `${hh}:${mm}:${ss} UTC`;
+  document.getElementById('last-update').textContent = `Actualizado: ${hh}:${mm} UTC`;
+}
+
+// ── LIVE PRICE DRIFT ─────────────────────────────────────────────────
+function driftPrices() {
+  Object.values(ASSETS).forEach(d => {
+    const move = (Math.random() - 0.49) * 0.3;
+    d.price += move;
+    d.change += move;
+    d.pct = d.change / (d.price - d.change) * 100;
+  });
+  renderMarket();
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────
+renderTicker();
+renderMarket();
+renderSignals();
+updateClock();
+
+setInterval(updateClock, 1000);
+setInterval(driftPrices, 4000);
+setInterval(refreshSignals, 60000);
+</script>
+</body>
+</html>
